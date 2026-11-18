@@ -1,7 +1,16 @@
 import { Context, Handler, PRIV } from 'hydrooj';
 import { fail, OAuth, OAuthError, only } from './oauth.ts';
 
-export function registerHandlers(ctx: Context, oauth: OAuth, ready: Promise<void> = Promise.resolve()) {
+export function parsePublicOrigin(value?: string) {
+    if (value === undefined) return undefined;
+    // Accept only an HTTPS authority (and optional trailing slash) before URL normalization.
+    if (!/^https:\/\/[^/?#@\\*\s%]+\/?$/i.test(value) || !URL.canParse(value)) {
+        throw new Error('hutoj-oauth.publicOrigin 必须是完整的 HTTPS 来源，例如 https://acm.hut.edu.cn');
+    }
+    return new URL(value).origin;
+}
+
+export function registerHandlers(ctx: Context, oauth: OAuth, publicOrigin?: string, ready: Promise<void> = Promise.resolve()) {
     class OAuthBaseHandler extends Handler {
         noCheckPermView = true;
 
@@ -82,7 +91,8 @@ export function registerHandlers(ctx: Context, oauth: OAuth, ready: Promise<void
             const input = this.request.body;
             only(input, ['request_id', 'decision']);
             const origin = this.request.headers.origin;
-            if (origin && origin !== `${this.context.request.protocol}://${this.request.host}`) fail('invalid_request');
+            const expectedOrigin = publicOrigin ?? `${this.context.request.protocol}://${this.request.host}`;
+            if ((publicOrigin || origin) && origin !== expectedOrigin) fail('invalid_request');
             this.response.redirect = await oauth.decide(input.request_id, this.user._id, this.sessionId(), input.decision);
         }
     }

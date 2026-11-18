@@ -12,7 +12,7 @@ hydrooj addon add /root/Hydro/usraddons/hutoj-oauth
 
 启用 `realname-superhut`，并一并部署本次对该插件的 `revision` 更新。它让每次实名写入产生新的版本，即使两次认证的时间戳相同，也会使旧授权失效。原有记录仍可使用，下一次认证会自动补充版本。修改资料应使用实名插件提供的写入方法；直接恢复数据库旧快照不属于授权版本机制支持的修改方式。
 
-本插件使用 Hydro 的 TypeScript 加载器，无需生成 `index.js`。重启 Hydro 后加载路由和模板。生产环境使用 HTTPS，反向代理应正确传递外部协议和 Host。不要记录 Authorization 请求头或 token 接口请求体。
+本插件使用 Hydro 的 TypeScript 加载器，无需生成 `index.js`。重启 Hydro 后加载路由和模板。生产环境使用 HTTPS。不要记录 Authorization 请求头或 token 接口请求体。
 
 可选插件配置（Hydro `/manage/config`）：
 
@@ -23,6 +23,17 @@ hutoj-oauth:
 ```
 
 访问令牌有效期必须是 60–3600 的整数。授权请求有效期固定 10 分钟，授权码固定 60 秒。`allowLoopbackHttp` 只允许注册 localhost、127.0.0.1 或 [::1] 的 HTTP 回调，默认关闭；回调端口和路径仍须精确匹配。插件不开放浏览器跨站 CORS，报名系统通过后端访问 API。
+
+如果防火墙终止 TLS 并通过 HTTP 回源，请在 `/manage/config` 的现有 `hutoj-oauth` 配置中加入 `publicOrigin`。HUTOJ 生产站使用以下值：
+
+```yaml
+hutoj-oauth:
+  publicOrigin: https://acm.hut.edu.cn
+```
+
+该值填写用户浏览器访问授权页的 HTTPS 来源，使用非默认端口时需包含端口。防火墙应保留公网 Host 供 Hydro 校验 Referer。启用后，确认表单必须带有与配置匹配的 Origin。省略此配置时继续使用 Hydro 收到的协议和主机，可用于本机 HTTP 联调。报名系统的回调地址通过下方 CLI 独立登记。
+
+更新插件并加载配置后，从报名页重新发起授权。用户同意后，确认表单应返回 302 到登记的回调，报名系统随后显示报名列表或空状态。
 
 ## 应用管理
 

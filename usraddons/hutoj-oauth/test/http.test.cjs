@@ -13,10 +13,10 @@ const base = require(path.join(path.dirname(require.resolve('@hydrooj/framework'
 // Use the actual framework Handler and response renderer; replace only Hydro's
 // application bootstrap, session lookup and database-backed OAuth service.
 require.cache[require.resolve('hydrooj')] = { exports: { Handler, PRIV } };
-const { registerHandlers } = require('../src/handlers.ts');
+const { parsePublicOrigin, registerHandlers } = require('../src/handlers.ts');
 const { OAuth, OAuthError, challenge } = require('../src/oauth.ts');
 
-function appFor(overrides = {}, loggedIn = true) {
+function appFor(overrides = {}, loggedIn = true, publicOrigin) {
     const routes = {};
     const oauth = overrides instanceof OAuth ? overrides : {
         validateRequest: async () => {},
@@ -26,7 +26,7 @@ function appFor(overrides = {}, loggedIn = true) {
         userinfo: async () => ({ uid: 123, username: 'student' }),
         ...overrides,
     };
-    registerHandlers({ Route: (name, url, clazz) => { routes[url] = clazz; } }, oauth);
+    registerHandlers({ Route: (name, url, clazz) => { routes[url] = clazz; } }, oauth, parsePublicOrigin(publicOrigin));
     const app = new Koa();
     app.use(body());
     app.use(base({ error() {} }));
@@ -124,7 +124,18 @@ test('consent rejects foreign and opaque origins and extra scope fields', async 
         .send({ request_id: 'id', decision: 'allow' }).expect(403);
 });
 
-test('HTTP consent to authenticated token exchange to profile using real Mongo', async (t) => {
+test('publicOrigin accepts a single HTTPS origin and rejects invalid configuration', () => {
+    assert.equal(parsePublicOrigin(undefined), undefined);
+    assert.equal(parsePublicOrigin('https://HUTOJ.EXAMPLE:443/'), 'https://hutoj.example');
+    assert.equal(parsePublicOrigin('https://hutoj.example:8443'), 'https://hutoj.example:8443');
+    for (const value of ['', 'http://hutoj.example', 'hutoj.example', 'https://', 'https://hutoj.example:99999',
+        'https://hutoj.example/consent', 'https://u:p@hutoj.example', 'https://hutoj.example/?q=1',
+        'https://hutoj.example/#', 'https://*.example']) {
+        assert.throws(() => parsePublicOrigin(value), /hutoj-oauth\.publicOrigin/);
+    }
+});
+
+test('HTTPS consent forwarded over HTTP returns the registered callback and preserves grant checks', async (t) => {
     const { MongoClient } = require('mongodb');
     const { MongoMemoryServer } = require('mongodb-memory-server');
     const { initialize } = require('../src/model.ts');
@@ -138,21 +149,45 @@ test('HTTP consent to authenticated token exchange to profile using real Mongo',
         user: async () => ({ uid: 123, username: 'student' }), realname: async () => null,
     });
     await initialize(oauth.ports);
-    const client = await oauth.createClient('报名系统', ['https://registration.example/cb']);
+    const callbacks = ['https://registration.example/self-query/cb', 'https://registration.example/signup/cb'];
+    const client = await oauth.createClient('报名系统', callbacks);
     const verifier = 'v'.repeat(43);
-    const app = appFor(oauth);
-    const page = await request(app).get('/oauth2/authorize').query({
-        client_id: client._id, redirect_uri: client.redirectUris[0], response_type: 'code', scope: 'profile',
-        state: 'state-from-registration', code_challenge: challenge(verifier), code_challenge_method: 'S256',
-    }).expect(200);
-    const id = /name="request_id" value="([^"]+)"/.exec(page.text)[1];
-    const consent = await request(app).post('/oauth2/authorize').type('form').send({ request_id: id, decision: 'allow' }).expect(302);
+    const origin = 'https://acm.hut.edu.cn';
+    const app = appFor(oauth, true, origin);
+    async function begin(redirectUri) {
+        const page = await request(app).get('/oauth2/authorize').set('Host', 'acm.hut.edu.cn').query({
+            client_id: client._id, redirect_uri: redirectUri, response_type: 'code', scope: 'profile',
+            state: 'state-from-registration', code_challenge: challenge(verifier), code_challenge_method: 'S256',
+        }).expect(200);
+        return /name="request_id" value="([^"]+)"/.exec(page.text)[1];
+    }
+    function confirm(id, decision) {
+        return request(app).post('/oauth2/authorize').set('Host', 'acm.hut.edu.cn')
+            .set('Origin', origin).set('Referer', origin + '/').type('form').send({ request_id: id, decision });
+    }
+    const id = await begin(callbacks[0]);
+    for (const other of ['https://registration.example', 'http://acm.hut.edu.cn', 'https://acm.hut.edu.cn:8443', 'null']) {
+        await confirm(id, 'allow').set('Origin', other).expect(400, { error: 'invalid_request' });
+    }
+    await confirm(id, 'allow').unset('Origin').expect(400);
+    await confirm(id, 'allow').set('Referer', 'https://registration.example/').expect(403);
+    const consent = await confirm(id, 'allow').expect(302);
     const callback = new URL(consent.headers.location);
+    assert.equal(callback.origin + callback.pathname, callbacks[0]);
     assert.equal(callback.searchParams.get('state'), 'state-from-registration');
+    await confirm(id, 'allow').expect(400);
     const exchanged = await request(app).post('/oauth2/token').auth(client._id, client.client_secret).type('form').send({
         grant_type: 'authorization_code', code: callback.searchParams.get('code'), redirect_uri: client.redirectUris[0], code_verifier: verifier,
     }).expect(200);
     assert.equal(exchanged.body.expires_in, 600);
     await request(app).get('/oauth2/userinfo').set('Authorization', `Bearer ${exchanged.body.access_token}`)
         .expect(200, { uid: 123, username: 'student' });
+    for (const decision of ['allow', 'deny']) {
+        const response = await confirm(await begin(callbacks[1]), decision).expect(302);
+        const target = new URL(response.headers.location);
+        assert.equal(target.origin + target.pathname, callbacks[1]);
+        assert.equal(target.searchParams.get('state'), 'state-from-registration');
+        assert.equal(target.searchParams.has('code'), decision === 'allow');
+        assert.equal(target.searchParams.get('error'), decision === 'deny' ? 'access_denied' : null);
+    }
 });

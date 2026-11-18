@@ -1,7 +1,7 @@
 import type { Collection } from 'mongodb';
 import { Collections, Context, PRIV, Schema } from 'hydrooj';
 import { createCLI } from './src/cli.ts';
-import { registerHandlers } from './src/handlers.ts';
+import { parsePublicOrigin, registerHandlers } from './src/handlers.ts';
 import { initialize } from './src/model.ts';
 import type { Client, Grant } from './src/model.ts';
 import { OAuth } from './src/oauth.ts';
@@ -10,6 +10,7 @@ import type { RealnameRecord } from './src/realname.ts';
 export const name = 'hutoj-oauth';
 export const inject = ['db'];
 export const Config = Schema.object({
+    publicOrigin: Schema.string().description('HUTOJ 授权页的公网 HTTPS 来源（可选），例如 https://acm.hut.edu.cn'),
     accessSeconds: Schema.number().min(60).max(3600).default(600).description('访问令牌有效秒数'),
     allowLoopbackHttp: Schema.boolean().default(false).description('允许 localhost / 127.0.0.1 / [::1] 的 HTTP 回调，仅用于本地联调'),
 });
@@ -25,6 +26,7 @@ declare module 'hydrooj' {
 }
 
 export async function apply(ctx: Context, config: ReturnType<typeof Config>) {
+    const publicOrigin = parsePublicOrigin(config.publicOrigin);
     // Keep Hydro's collection prefix/map support without redeclaring another plugin's schema.
     const identities = ctx.db.collection('realname_superhut' as keyof Collections) as unknown as Collection<RealnameRecord>;
     const oauth = new OAuth({
@@ -55,7 +57,7 @@ export async function apply(ctx: Context, config: ReturnType<typeof Config>) {
             }
         };
     });
-    ctx.inject(['server'], (child) => registerHandlers(child, oauth, ready));
+    ctx.inject(['server'], (child) => registerHandlers(child, oauth, publicOrigin, ready));
     ctx.i18n.load('zh', {
         hutoj_oauth_authorize: '第三方应用授权',
         oauth_authorize: '第三方应用授权',
