@@ -1,0 +1,10 @@
+{
+    "name": "registration-email-whitelist",
+    "version": "1.0.0",
+    "description": "Restrict Hydro email registration to allowed email domains",
+    "main": "index.ts",
+    "license": "AGPL-3.0-or-later",
+    "peerDependencies": {
+        "hydrooj": "^5.1.0"
+    }
+}

@@ -1,0 +1,81 @@
+{% extends "layout/basic.html" %}
+{% block content %}
+<link rel="stylesheet" href="/hutcpc2026-assets/event.css">
+<article class="hc26" data-event-now="{{ now }}" data-opens="{{ opensAt }}" data-closes="{{ closesAt }}" data-phase="{{ phase }}">
+  <header class="hc26-hero">
+    <div class="hc26-hero-content">
+      <div class="hc26-lockup">
+        <img src="/hutcpc2026-assets/cmptr.svg" alt="CMPTR 徽标" width="44" height="44">
+        <span>湖南工业大学<br><small>HUNAN UNIVERSITY OF TECHNOLOGY</small></span>
+      </div>
+      <p class="hc26-edition">个人赛 <i></i> 本科生免费报名</p>
+      <h1><span>HUTCPC <em>2026</em></span><strong>湖南工业大学第十四届<br>大学生计算机程序设计竞赛</strong></h1>
+      <p class="hc26-location"><time datetime="2026-12-15">2026.12.15</time><span></span>综合楼 2 楼机房</p>
+    </div>
+    <div class="hc26-visual" aria-hidden="true">
+      <img src="/hutcpc2026-assets/orbit.svg" alt="" width="490" height="300">
+    </div>
+  </header>
+
+  <section class="hc26-entry" aria-label="赛事报名">
+    <div class="hc26-count">
+      <div><h2><i></i>{% if phase == 'open' %}报名截止倒计时{% elif phase == 'upcoming' %}距离报名开始{% else %}报名已结束{% endif %}</h2>
+      <p>北京时间 · 11 月 19 日 00:00 至 11 月 27 日 23:59</p></div>
+      <div class="hc26-clock" role="timer" aria-live="off">{% for unit in ['天','时','分','秒'] %}<span><b>{{ timer[loop.index0] }}</b><small>{{ unit }}</small></span>{% endfor %}</div>
+    </div>
+    <div class="hc26-flow">
+      <h2>报名流程</h2>
+      <ol class="hc26-steps">
+        <li>
+          <div class="hc26-step-top"><span>01</span></div>
+          <h3>登录 HUTOJ</h3>
+          {% if loggedIn %}<button disabled>已登录</button>{% else %}<a class="hc26-action" href="{{ loginUrl }}">登录 HUTOJ <b aria-hidden="true">→</b></a>{% endif %}
+          <p>未注册过 HUTOJ 账号的用户，建议在登录页点击“使用智慧工大登录”，将自动注册 HUTOJ 账户。</p>
+        </li>
+        <li{% if not loggedIn %} class="hc26-locked"{% endif %}>
+          <div class="hc26-step-top"><span>02</span></div>
+          <h3>实名认证</h3>
+          {% if verifyUrl %}<a class="hc26-action" href="{{ verifyUrl }}">去实名认证 <b aria-hidden="true">→</b></a>
+          {% else %}<button disabled>{% if verified %}已完成实名认证{% elif loggedIn %}实名入口暂不可用{% else %}请先登录{% endif %}</button>{% endif %}
+          <p>使用本人的 HUTOJ 账号完成认证后，返回本页即可继续。</p>
+        </li>
+        <li{% if not formUrl %} class="hc26-locked"{% endif %}>
+          <div class="hc26-step-top"><span>03</span></div>
+          <h3>填写报名表</h3>
+          {% if formUrl %}<a class="hc26-action" href="{{ formUrl }}">进入报名表 <b aria-hidden="true">→</b></a>{% else %}<button disabled>{% if phase == 'closed' %}报名已截止{% elif phase == 'upcoming' %}报名尚未开始{% elif not verified %}请先完成实名认证{% elif not formConfigured %}报名链接待公布{% endif %}</button>{% endif %}
+          <p>在报名系统中填写并提交参赛信息。</p>
+        </li>
+      </ol>
+      <a class="hc26-progress" href="https://signup.hutacm.net.cn/my-submissions">查询报名进度 <span aria-hidden="true">↗</span></a>
+      {% if volunteerUrl %}
+      <a class="hc26-progress hc26-volunteer" href="{{ volunteerUrl }}">填报双创中心志愿 <span aria-hidden="true">↗</span></a>
+      {% endif %}
+    </div>
+  </section>
+
+  <div class="hc26-details">
+    <section class="hc26-schedule">
+      <h2>比赛日程</h2>
+      <dl><div><dt>邮件通知时间</dt><dd>热身赛</dd></div><div><dt>12.15 12:30 ~ 17:30</dt><dd>正式赛</dd></div></dl>
+      <p><b>热身赛用于熟悉比赛环境与流程，不计入成绩。</b></p>
+      <p>全校在籍全日制本科生均可参加，个人参赛，免报名费。</p>
+    </section>
+    <section class="hc26-rules">
+      <h2>竞赛规则</h2>
+      <p>5 小时内挑战 13 道中文题，可使用 C/C++、Java 或 Python。比赛使用机房预装的 HUTOJ 专用客户端，最后 1 小时封榜。</p>
+      <p>按解题数排名，同题数比较总用时。已解题目每次错误提交罚时 20 分钟，未解题目不计时。比赛期间禁止使用无关电子设备、书籍资料或访问无关网站。</p>
+    </section>
+    <section class="hc26-awards">
+      <h2>组别与奖励</h2>
+      <p>2023 至 2025 级学生及计算机类双创中心学员参加专业组，其他 2026 级学生参加新生组。具体组别以报名审核结果为准。两组分别按参赛人数的 10%、20%、30% 评定一等奖、二等奖和三等奖，并颁发获奖证书。同时对各组冠、亚、季军将颁发奖品。</p>
+      <p>各组获得一等奖、二等奖和三等奖的学生依据《湖南工业大学大学生创新创业学分认定管理办法（2024 年 7 月修订版）》获得相应的双创学分。</p>
+      <p>新生组优秀选手有机会入选学校计算机类大学生创新创业教育中心。</p>
+    </section>
+  </div>
+  <footer class="hc26-footer">
+    <div><p>主办 <strong>湖南工业大学创新创业学院</strong></p><p>承办 <strong>湖南工业大学计算机与人工智能学院</strong></p></div>
+    <p>赛事通知 QQ 群 <strong class="hc26-qq">1073600243</strong></p>
+  </footer>
+</article>
+<script defer src="/hutcpc2026-assets/event.js"></script>
+{% endblock %}

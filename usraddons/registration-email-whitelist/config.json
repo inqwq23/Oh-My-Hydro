@@ -1,0 +1,26 @@
+{
+    "whitelist": [
+        "qq.com",
+        "stu.hut.edu.cn",
+        "hut.edu.cn",
+        "163.com",
+        "126.com",
+        "outlook.com",
+        "gmail.com",
+        "vip.qq.com",
+        "vip.163.com",
+        "vip.126.com",
+        "139.com",
+        "188.com",
+        "hotmail.com",
+        "foxmail.com",
+        "sina.com",
+        "sina.cn",
+        "sohu.com",
+        "aliyun.com",
+        "msn.cn",
+        "live.cn",
+        "hutacm.net.cn",
+        "icloud.com"
+    ]
+}

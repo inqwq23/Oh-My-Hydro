@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 490 300" fill="none">
+  <defs>
+    <pattern id="grid" width="19" height="19" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#668199" opacity=".55"/></pattern>
+    <linearGradient id="bands" x1="0" x2="1" y1="1" y2="0" gradientUnits="objectBoundingBox"><stop stop-color="#ea5936"/><stop offset=".48" stop-color="#ffad71"/><stop offset="1" stop-color="#ffe0aa"/></linearGradient>
+    <path id="bracket" d="M92 62 186 135 83 226 42 213 136 134 52 75Z M228 62 322 135 219 226 178 213 272 134 188 75Z"/>
+  </defs>
+  <rect x="4" y="8" width="478" height="280" fill="url(#grid)"/>
+  <g stroke="#8ea9ba" opacity=".55"><path d="M15 37V20h17m424 0h17v17M15 259v17h17m424 0h17v-17"/><path d="M8 149h14m-7-7v14m450-7h14m-7-7v14"/></g>
+  <g transform="translate(37 5) skewX(-10)">
+    <g fill="#182f43" stroke="#ff9364" stroke-width="1.2" stroke-linejoin="round">
+      <use href="#bracket" transform="translate(50 28)"/><use href="#bracket" transform="translate(45 25.2)"/>
+      <use href="#bracket" transform="translate(40 22.4)"/><use href="#bracket" transform="translate(35 19.6)"/>
+      <use href="#bracket" transform="translate(30 16.8)"/><use href="#bracket" transform="translate(25 14)"/>
+      <use href="#bracket" transform="translate(20 11.2)"/><use href="#bracket" transform="translate(15 8.4)"/>
+      <use href="#bracket" transform="translate(10 5.6)"/><use href="#bracket" transform="translate(5 2.8)"/>
+    </g><use href="#bracket" fill="url(#bands)" stroke="#ffd8b4"/>
+  </g>
+</svg>

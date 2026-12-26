@@ -1,0 +1,7 @@
+{
+  "name": "hutcpc2026",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.ts",
+  "peerDependencies": { "hydrooj": "^5.0.4" }
+}
