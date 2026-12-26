@@ -22,6 +22,8 @@ export function registerHandlers(ctx: Context, oauth: OAuth, publicOrigin?: stri
             this.response.addHeader('Content-Security-Policy', "frame-ancestors 'none'");
         }
 
+        protected checkSource() {}
+
         async init() {
             // Hydro's slow-request oplog serializes handler.args. Keep credentials out.
             for (const key of ['code', 'code_verifier', 'request_id', 'client_secret', 'access_token', 'state']) {
@@ -29,6 +31,7 @@ export function registerHandlers(ctx: Context, oauth: OAuth, publicOrigin?: stri
             }
             this.headers();
             await ready;
+            this.checkSource();
             await super.init();
             await this.limitRate('hutoj_oauth_ip', 60, 60, '{{ip}}');
         }
@@ -56,6 +59,19 @@ export function registerHandlers(ctx: Context, oauth: OAuth, publicOrigin?: stri
     }
 
     class OAuthAuthorizeHandler extends OAuthBaseHandler {
+        // Keep the OAuth 400 response for invalid origins. Hydro 5.1.5 checks
+        // Origin before Referer, so also verify any supplied Referer independently.
+        protected checkSource() {
+            if (this.request.method !== 'post') return;
+            const origin = this.request.headers.origin;
+            const expectedOrigin = publicOrigin ?? `${this.context.request.protocol}://${this.request.host}`;
+            if ((publicOrigin || origin) && origin !== expectedOrigin) fail('invalid_request');
+            const referer = this.request.headers.referer;
+            if (referer && (!URL.canParse(referer) || new URL(referer).host !== this.request.host)) {
+                fail('invalid_request', 403);
+            }
+        }
+
         async init() {
             await super.init();
             this.request.json = false;
@@ -90,9 +106,6 @@ export function registerHandlers(ctx: Context, oauth: OAuth, publicOrigin?: stri
             only(this.context.query, []);
             const input = this.request.body;
             only(input, ['request_id', 'decision']);
-            const origin = this.request.headers.origin;
-            const expectedOrigin = publicOrigin ?? `${this.context.request.protocol}://${this.request.host}`;
-            if ((publicOrigin || origin) && origin !== expectedOrigin) fail('invalid_request');
             this.response.redirect = await oauth.decide(input.request_id, this.user._id, this.sessionId(), input.decision);
         }
     }
