@@ -1,6 +1,6 @@
 import { Context, Service } from 'cordis';
 import Schema from 'schemastery';
-import { param } from './decorators';
+import { param, validate } from './decorators';
 import { BadRequestError, MethodNotAllowedError, NotFoundError } from './error';
 import { } from './interface';
 import { ConnectionHandler, Handler } from './server';
@@ -206,7 +206,7 @@ export class ApiHandler extends Handler {
         // @ts-ignore
         await this.ctx.parallel(`handler/api/before/${op}`, this);
         const result = await this.ctx.api.execute(
-            this, op, { domainId: this.args.domainId, ...this.args, ...(this.args.args || {}) },
+            this, op, { ...this.args, ...(this.args.args || {}), domainId: this.args.domainId },
             (m, args) => (this.ctx.parallel as any)(m, args), this.args.projection,
         );
         if (BinaryResponse.check(result)) {
@@ -218,6 +218,12 @@ export class ApiHandler extends Handler {
         }
     }
 }
+
+const RpcMessageSchema = Schema.object({
+    op: Schema.string().required(),
+    args: Schema.any(),
+    projection: Schema.any(),
+});
 
 export class ApiConnectionHandler extends ConnectionHandler {
     dispose: () => Promise<void> | void;
@@ -239,27 +245,21 @@ export class ApiConnectionHandler extends ConnectionHandler {
         // @ts-ignore
         await this.ctx.parallel(`handler/api/before/${op}`, this);
         this.dispose = await this.ctx.api.execute(
-            this, op, { domainId: this.args.domainId, ...this.args, ...(this.args.args || {}) },
+            this, op, { ...this.args, ...(this.args.args || {}), domainId: this.args.domainId },
             (m, args) => (this.ctx.parallel as any)(m, args), this.args.projection, (p) => this.send(p),
         );
     }
 
-    async message(message) {
+    @validate(RpcMessageSchema)
+    async message(message: ReturnType<typeof RpcMessageSchema>) {
         if (!this.isRpc) throw new BadRequestError('Only RPC operations are supported');
-        if (typeof message === 'string') {
-            try {
-                message = JSON.parse(message);
-            } catch (e) {
-                throw new BadRequestError('Invalid message');
-            }
-        }
         if (!APIS[message.op]) throw new BadRequestError(`Invalid API operation: ${message.op}`);
         if (APIS[message.op].type !== 'Subscription') {
             throw new BadRequestError('Only subscription operations are supported');
         }
         handleArguments(message);
         const result = await this.ctx.api.execute(
-            this, message.op, message.args, (m, args) => (this.ctx.parallel as any)(m, args), message.projection,
+            this, message.op, { ...message.args, domainId: this.args.domainId }, (m, args) => (this.ctx.parallel as any)(m, args), message.projection,
         );
         this.send(result);
     }

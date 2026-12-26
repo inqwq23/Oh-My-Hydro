@@ -2,6 +2,7 @@ import {
     omit, pick, throttle, uniqBy,
 } from 'lodash';
 import { Filter, ObjectId } from 'mongodb';
+import Schema from 'schemastery';
 import {
     ContestNotFoundError, HackRejudgeFailedError,
     PermissionError, PretestRejudgeFailedError, ProblemConfigError,
@@ -18,7 +19,7 @@ import system from '../model/system';
 import TaskModel from '../model/task';
 import user from '../model/user';
 import {
-    ConnectionHandler, param, subscribe, Types,
+    ConnectionHandler, param, subscribe, Types, validate,
 } from '../service/server';
 import { buildProjection, Time } from '../utils';
 import { ContestDetailBaseHandler } from './contest';
@@ -185,7 +186,7 @@ export class RecordDetailHandler extends ContestDetailBaseHandler {
             canViewDetail = canView;
             this.args.tid = this.tdoc.docId;
             if (!this.user.own(this.tdoc) && !this.user.hasPerm(PERM.PERM_EDIT_CONTEST)) {
-                this.rdoc = contest.applyProjection(this.tdoc, this.rdoc, this.user);
+                rdoc = contest.applyProjection(this.tdoc, rdoc, this.user);
             }
         }
 
@@ -261,6 +262,10 @@ export class RecordDetailHandler extends ContestDetailBaseHandler {
         this.back();
     }
 }
+
+const RecordMainMessageSchema = Schema.object({
+    rids: Schema.array(Schema.string().pattern(/^[0-9a-f]{24}$/i).required()),
+});
 
 export class RecordMainConnectionHandler extends ConnectionHandler {
     all = false;
@@ -341,8 +346,10 @@ export class RecordMainConnectionHandler extends ConnectionHandler {
         this.throttleQueueClear = throttle(this.queueClear, 100, { trailing: true });
     }
 
-    async message(msg: { rids: string[] }) {
-        if (!(msg.rids instanceof Array)) return;
+    @validate(RecordMainMessageSchema)
+    async message(msg: ReturnType<typeof RecordMainMessageSchema>) {
+        if (!msg.rids.length) return;
+        if (msg.rids.length > system.get('pagination.record') * 2) return;
         const rids = msg.rids.map((id) => new ObjectId(id));
         const rdocs = await record.getMulti(this.args.domainId, { _id: { $in: rids } })
             .project<RecordDoc>(buildProjection(record.PROJECTION_LIST)).toArray();
@@ -382,7 +389,8 @@ export class RecordMainConnectionHandler extends ConnectionHandler {
         if (this.pretest) {
             this.queueSend(rdoc._id.toHexString(), async () => ({ rdoc: omit(rdoc, ['code', 'input']) }));
         } else if (this.noTemplate) {
-            this.queueSend(rdoc._id.toHexString(), async () => ({ rdoc }));
+            const doc = pick(rdoc, record.PROJECTION_LIST);
+            this.queueSend(rdoc._id.toHexString(), async () => ({ rdoc: doc }));
         } else {
             this.queueSend(rdoc._id.toHexString(), async () => ({
                 html: await this.renderHTML('record_main_tr.html', {
@@ -420,6 +428,10 @@ export class RecordDetailConnectionHandler extends ConnectionHandler {
         const rdoc = await record.get(domainId, rid);
         if (!rdoc) return;
         const isOwnOrTeammate = await contest.isOwnOrTeammateRecord(domainId, rdoc, this.user._id);
+        if (!isOwnOrTeammate) this.checkPerm(PERM.PERM_VIEW_RECORD);
+        if (rdoc.contest?.toString().startsWith('0'.repeat(23)) && rdoc.uid !== this.user._id) {
+            throw new PermissionError(PERM.PERM_READ_RECORD_CODE);
+        }
         if (rdoc.contest && ![record.RECORD_GENERATE, record.RECORD_PRETEST].some((i) => i.toHexString() === rdoc.contest.toHexString())) {
             this.tdoc = await contest.get(domainId, rdoc.contest);
             let canView = this.user.own(this.tdoc);
@@ -478,6 +490,7 @@ export class RecordDetailConnectionHandler extends ConnectionHandler {
             rdoc = {
                 ...rdoc,
                 code: '',
+                files: {},
                 compilerTexts: [],
             };
         }

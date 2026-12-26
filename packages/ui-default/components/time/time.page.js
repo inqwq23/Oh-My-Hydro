@@ -1,11 +1,16 @@
 import $ from 'jquery';
 import * as timeago from 'timeago.js';
-import * as locales from 'timeago.js/lib/lang/index';
+import en_US from 'timeago.js/lib/lang/en_US';
+import ko from 'timeago.js/lib/lang/ko';
+import zh_CN from 'timeago.js/lib/lang/zh_CN';
+import zh_TW from 'timeago.js/lib/lang/zh_TW';
 import { AutoloadPage } from 'vj/misc/Page';
 import { i18n } from 'vj/utils';
 
-const localeName = i18n('timeago_locale');
-timeago.register(localeName, locales[localeName] || locales.en_US);
+timeago.register('en_US', en_US);
+timeago.register('ko', ko);
+timeago.register('zh_CN', zh_CN);
+timeago.register('zh_TW', zh_TW);
 function runRelativeTime($container) {
   $container.find('span.time.relative[data-timestamp]').get().forEach((element) => {
     const $element = $(element);
